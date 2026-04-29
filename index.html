@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Street Audio Transcriber</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f4f0;min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding:2rem 1rem;color:#1a1a1a}
+.card{background:#fff;border-radius:16px;border:.5px solid #e0ddd5;padding:2rem;width:100%;max-width:640px}
+.header{display:flex;align-items:flex-start;gap:14px;margin-bottom:1.75rem}
+.icon-wrap{width:44px;height:44px;border-radius:12px;background:#f5f4f0;border:.5px solid #e0ddd5;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+h1{font-size:18px;font-weight:600;margin-bottom:3px}
+.sub{font-size:13px;color:#666;line-height:1.5}
+.lbl{font-size:12px;font-weight:500;color:#888;margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em}
+.api-block{background:#f9f8f5;border:.5px solid #e0ddd5;border-radius:12px;padding:1rem 1.25rem;margin-bottom:1rem}
+.api-row{display:flex;gap:8px;align-items:center}
+.api-row input{flex:1;padding:8px 12px;border-radius:8px;border:.5px solid #d0cdc5;font-family:monospace;font-size:13px;background:#fff;outline:none;color:#1a1a1a}
+.api-row input:focus{border-color:#999}
+.badge{font-size:11px;padding:3px 9px;border-radius:20px;white-space:nowrap;font-weight:500}
+.ok{background:#e1f5ee;color:#0f6e56}.warn{background:#faeeda;color:#854f0b}
+.hint{font-size:11px;color:#999;margin-top:8px;line-height:1.5}
+.hint a{color:#378add;text-decoration:none}
+.zone{border:1.5px dashed #d0cdc5;border-radius:12px;padding:2rem 1.5rem;text-align:center;cursor:pointer;background:#fff;position:relative;margin-bottom:1rem;transition:background .15s,border-color .15s}
+.zone:hover,.zone.over{background:#f9f8f5;border-color:#aaa}
+.zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.zone-lbl{font-size:14px;font-weight:500;margin-bottom:4px}
+.zone-sub{font-size:12px;color:#999}
+.pill{display:none;align-items:center;gap:10px;padding:10px 14px;background:#f5f4f0;border-radius:8px;border:.5px solid #e0ddd5;margin-bottom:1rem}
+.pill.on{display:flex}
+.dot{width:8px;height:8px;border-radius:50%;background:#1d9e75;flex-shrink:0}
+.fn{flex:1;font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fs{font-size:12px;color:#999}
+.prog-wrap{display:none;margin-bottom:1rem}
+.prog-wrap.on{display:block}
+.prog-top{display:flex;justify-content:space-between;font-size:12px;color:#888;margin-bottom:6px}
+.prog-track{height:4px;background:#eee;border-radius:2px;overflow:hidden}
+.prog-bar{height:100%;background:#1a1a1a;border-radius:2px;width:0%;transition:width .4s}
+.btn{width:100%;padding:13px;border-radius:10px;border:none;background:#1a1a1a;color:#fff;font-size:14px;font-weight:500;cursor:pointer;margin-bottom:1rem;transition:opacity .2s;font-family:inherit}
+.btn:disabled{opacity:.3;cursor:not-allowed}
+.btn:hover:not(:disabled){opacity:.82}
+.steps{display:none;flex-direction:column;gap:6px;margin-bottom:1rem}
+.steps.on{display:flex}
+.step{display:flex;align-items:center;gap:10px;padding:9px 13px;border-radius:8px;border:.5px solid #e8e5dc;background:#fff;font-size:13px;color:#888;transition:all .2s}
+.step.active{background:#e8f4ff;border-color:#b5d4f4;color:#185fa5}
+.step.done{background:#e1f5ee;border-color:#9fe1cb;color:#085041}
+.step.error{background:#fcebeb;border-color:#f7c1c1;color:#791f1f}
+.step-ic{width:18px;height:18px;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.spin{width:14px;height:14px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.idot{width:8px;height:8px;border-radius:50%;background:#ccc}
+.err-box{display:none;padding:11px 14px;background:#fcebeb;border:.5px solid #f7c1c1;border-radius:8px;font-size:13px;color:#791f1f;margin-bottom:1rem;line-height:1.6}
+.err-box.on{display:block}
+.result{display:none;flex-direction:column;gap:10px}
+.result.on{display:flex}
+.res-hdr{display:flex;align-items:center;justify-content:space-between}
+.res-title{font-size:13px;font-weight:500;color:#888}
+.res-btns{display:flex;gap:6px}
+.sm{font-size:12px;padding:5px 11px;border-radius:7px;border:.5px solid #d0cdc5;background:#fff;color:#555;cursor:pointer;font-family:inherit;transition:background .15s}
+.sm:hover{background:#f5f4f0}
+.tbox{background:#fdfcfa;border:.5px solid #e0ddd5;border-radius:12px;padding:1.25rem;font-size:14px;line-height:1.9;color:#1a1a1a;min-height:120px;white-space:pre-wrap;word-break:break-word}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:#f5f4f0;border-radius:8px;padding:10px 12px}
+.sv{font-size:20px;font-weight:600;font-family:monospace}
+.sl{font-size:11px;color:#999;margin-top:2px}
+.note{font-size:11px;color:#bbb;margin-top:1rem;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="header">
+    <div class="icon-wrap">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#555" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2a3 3 0 0 1 3 3v7a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3z"/>
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+        <line x1="12" y1="19" x2="12" y2="23"/>
+        <line x1="8" y1="23" x2="16" y2="23"/>
+      </svg>
+    </div>
+    <div>
+      <h1>Street Audio Transcriber</h1>
+      <p class="sub">AssemblyAI — handles noisy outdoor recordings, M4A, MP3, WAV and more.</p>
+    </div>
+  </div>
+
+  <div class="api-block">
+    <div class="lbl">AssemblyAI API Key</div>
+    <div class="api-row">
+      <input type="password" id="apiKey" placeholder="Paste your API key here..." autocomplete="off"/>
+      <span class="badge warn" id="keyBadge">not set</span>
+    </div>
+    <p class="hint">Free at <a href="https://www.assemblyai.com" target="_blank">assemblyai.com</a> — sign up, open Dashboard, copy your API key. ~100 free hours/month.</p>
+  </div>
+
+  <div class="zone" id="zone">
+    <input type="file" id="audioFile" accept="audio/*,video/*,.mp3,.wav,.m4a,.ogg,.flac,.aac,.webm,.mp4"/>
+    <div class="zone-lbl">Drop audio file here or click to browse</div>
+    <div class="zone-sub">MP3, M4A, WAV, AAC, OGG, FLAC — any size</div>
+  </div>
+
+  <div class="pill" id="pill">
+    <div class="dot"></div>
+    <span class="fn" id="fn"></span>
+    <span class="fs" id="fs"></span>
+  </div>
+
+  <div class="err-box" id="errBox"></div>
+  <button class="btn" id="btn" disabled>Transcribe Audio</button>
+
+  <div class="prog-wrap" id="progWrap">
+    <div class="prog-top"><span id="progLbl">Uploading...</span><span id="progPct">0%</span></div>
+    <div class="prog-track"><div class="prog-bar" id="progBar"></div></div>
+  </div>
+
+  <div class="steps" id="steps">
+    <div class="step" id="s1"><div class="step-ic" id="si1"><div class="idot"></div></div><span id="sl1">Upload audio to AssemblyAI</span></div>
+    <div class="step" id="s2"><div class="step-ic" id="si2"><div class="idot"></div></div><span id="sl2">Submit transcription job</span></div>
+    <div class="step" id="s3"><div class="step-ic" id="si3"><div class="idot"></div></div><span id="sl3">AI processing — noise filtering + speech recognition</span></div>
+    <div class="step" id="s4"><div class="step-ic" id="si4"><div class="idot"></div></div><span id="sl4">Retrieve transcript</span></div>
+  </div>
+
+  <div class="result" id="result">
+    <div class="res-hdr">
+      <span class="res-title">Transcript</span>
+      <div class="res-btns">
+        <button class="sm" id="copyBtn">Copy</button>
+        <button class="sm" id="dlBtn">Download .txt</button>
+      </div>
+    </div>
+    <div class="tbox" id="tbox"></div>
+    <div class="stats">
+      <div class="stat"><div class="sv" id="wc">—</div><div class="sl">words</div></div>
+      <div class="stat"><div class="sv" id="cc">—</div><div class="sl">characters</div></div>
+      <div class="stat"><div class="sv" id="dur">—</div><div class="sl">audio length</div></div>
+    </div>
+  </div>
+
+  <p class="note">Audio is forwarded to AssemblyAI and deleted after processing. Your API key is used only during this session.</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+let file=null,tx='';
+
+$('apiKey').addEventListener('input',()=>{
+  const ok=$('apiKey').value.trim().length>10;
+  $('keyBadge').textContent=ok?'set':'not set';
+  $('keyBadge').className='badge '+(ok?'ok':'warn');
+  upd();
+});
+const zone=$('zone');
+zone.addEventListener('dragover',e=>{e.preventDefault();zone.classList.add('over');});
+zone.addEventListener('dragleave',()=>zone.classList.remove('over'));
+zone.addEventListener('drop',e=>{e.preventDefault();zone.classList.remove('over');if(e.dataTransfer.files[0])load(e.dataTransfer.files[0]);});
+$('audioFile').addEventListener('change',e=>{if(e.target.files[0])load(e.target.files[0]);});
+
+function load(f){file=f;$('fn').textContent=f.name;$('fs').textContent=fmt(f.size);$('pill').classList.add('on');hideErr();$('result').classList.remove('on');$('steps').classList.remove('on');upd();}
+function upd(){$('btn').disabled=!($('apiKey').value.trim().length>10&&file);}
+function fmt(b){return b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toFixed(1)+' MB';}
+function fmtDur(s){s=Math.round(s);return s<60?s+'s':Math.floor(s/60)+'m '+(s%60)+'s';}
+function showErr(m){$('errBox').textContent=m;$('errBox').classList.add('on');}
+function hideErr(){$('errBox').classList.remove('on');}
+
+function setp(n,state,label){
+  $('s'+n).className='step'+(state?' '+state:'');
+  const ic=$('si'+n);
+  if(state==='active')ic.innerHTML='<div class="spin"></div>';
+  else if(state==='done')ic.innerHTML='<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7" fill="#1d9e75" opacity=".25"/><path d="M5 8l2 2 4-4" stroke="#085041" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  else if(state==='error')ic.innerHTML='<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7" fill="#e24b4a" opacity=".2"/><path d="M5.5 5.5l5 5M10.5 5.5l-5 5" stroke="#a32d2d" stroke-width="1.5" stroke-linecap="round"/></svg>';
+  else ic.innerHTML='<div class="idot"></div>';
+  if(label)$('sl'+n).textContent=label;
+}
+function setprog(pct,label){
+  $('progBar').style.width=Math.round(pct)+'%';
+  $('progPct').textContent=Math.round(pct)+'%';
+  if(label)$('progLbl').textContent=label;
+}
+
+$('btn').addEventListener('click',async()=>{
+  const key=$('apiKey').value.trim();
+  hideErr();$('btn').disabled=true;$('btn').textContent='Transcribing...';
+  $('steps').classList.add('on');$('result').classList.remove('on');$('progWrap').classList.add('on');
+  [1,2,3,4].forEach(n=>setp(n,''));setprog(0,'Starting...');
+
+  try{
+    setp(1,'active','Uploading audio...');
+    const fd=new FormData();
+    fd.append('api_key',key);
+    fd.append('file',file,file.name);
+    const xhr=new XMLHttpRequest();
+    const uploadUrl=await new Promise((res,rej)=>{
+      xhr.open('POST','/upload');
+      xhr.upload.onprogress=e=>{if(e.lengthComputable)setprog((e.loaded/e.total)*60,'Uploading '+fmt(e.loaded)+' / '+fmt(e.total));};
+      xhr.onload=()=>{
+        if(xhr.status===200){const d=JSON.parse(xhr.responseText);if(d.upload_url)res(d.upload_url);else rej(new Error(d.detail||'Upload failed'));}
+        else{let m='Upload failed (HTTP '+xhr.status+')';try{const d=JSON.parse(xhr.responseText);if(d.detail)m=d.detail;}catch(e){}rej(new Error(m));}
+      };
+      xhr.onerror=()=>rej(new Error('Network error — is the server running?'));
+      xhr.send(fd);
+    });
+    setp(1,'done','Audio uploaded');setprog(62,'Submitting job...');
+
+    setp(2,'active','Submitting transcription job...');
+    const jr=await fetch('/transcript',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({api_key:key,audio_url:uploadUrl})});
+    const job=await jr.json();
+    if(!jr.ok)throw new Error(job.detail||'Job submission failed');
+    setp(2,'done','Job submitted — ID: '+job.id);setprog(68,'Processing...');
+
+    setp(3,'active','AI processing — noise filtering + speech recognition...');
+    let result,attempts=0;
+    while(true){
+      await new Promise(r=>setTimeout(r,4000));attempts++;
+      const pr=await fetch('/poll',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({api_key:key,job_id:job.id})});
+      result=await pr.json();
+      setprog(Math.min(68+attempts*2,93),'Processing... ('+(attempts*4)+'s elapsed)');
+      if(result.status==='completed')break;
+      if(result.status==='error')throw new Error('AssemblyAI: '+(result.error||'unknown error'));
+    }
+    setp(3,'done','Processing complete');
+    setp(4,'active','Retrieving transcript...');
+    await new Promise(r=>setTimeout(r,300));
+    setp(4,'done','Done');setprog(100,'Complete ✓');
+
+    tx=result.text||'';
+    $('tbox').textContent=tx||'[No speech detected.]';
+    const words=tx.trim().split(/\s+/).filter(w=>w).length;
+    $('wc').textContent=words.toLocaleString();
+    $('cc').textContent=tx.length.toLocaleString();
+    $('dur').textContent=result.audio_duration?fmtDur(result.audio_duration):'—';
+    $('result').classList.add('on');$('progWrap').classList.remove('on');
+
+  }catch(err){
+    showErr(err.message);
+    [1,2,3,4].forEach(n=>{if($('s'+n).classList.contains('active'))setp(n,'error');});
+    $('progWrap').classList.remove('on');
+  }finally{$('btn').disabled=false;$('btn').textContent='Transcribe Audio';}
+});
+
+$('copyBtn').addEventListener('click',()=>{
+  if(!tx)return;
+  navigator.clipboard.writeText(tx).then(()=>{$('copyBtn').textContent='Copied!';setTimeout(()=>$('copyBtn').textContent='Copy',2000);});
+});
+$('dlBtn').addEventListener('click',()=>{
+  if(!tx)return;
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([tx],{type:'text/plain'}));
+  a.download=(file?file.name.replace(/\.[^.]+$/,''):'transcript')+'_transcript.txt';
+  a.click();
+});
+</script>
+</body>
+</html>
